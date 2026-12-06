@@ -11,4 +11,7 @@ sealed interface ErrorDominio {
     data object TransicionEstadoInvalida : ErrorDominio
     data object SinConexion : ErrorDominio
     data object ErrorDesconocido : ErrorDominio
+    data object IncidenciaNoEncontrada : ErrorDominio
+    data object CredencialesInvalidas : ErrorDominio
+    data object CorreoYaRegistrado : ErrorDominio
 }
