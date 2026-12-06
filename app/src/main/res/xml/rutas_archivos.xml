@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Carpeta temporal de camara antes de comprimir la evidencia a filesDir -->
+    <cache-path
+        name="fotos_camara_temporal"
+        path="fotos_camara/" />
+    <!-- Carpeta persistente de evidencias comprimidas en espera de sincronizacion offline -->
+    <files-path
+        name="evidencias_pendientes"
+        path="evidencias_pendientes/" />
+</paths>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AlertaVecinal</string>
+
+    <!-- Categorias urbanas adaptadas a Oaxaca -->
+    <string name="categoria_bache_vialidad">Baches y vialidad</string>
+    <string name="categoria_bloqueo_vial">Bloqueos y cierres viales</string>
+    <string name="categoria_alumbrado">Alumbrado público</string>
+    <string name="categoria_agua_drenaje">Agua y drenaje</string>
+    <string name="categoria_basura_limpieza">Basura y limpieza</string>
+    <string name="categoria_riesgo_urbano">Riesgo urbano y seguridad</string>
+
+    <!-- Ciclo de vida de la incidencia -->
+    <string name="estado_pendiente">Pendiente</string>
+    <string name="estado_en_revision">En revisión</string>
+    <string name="estado_resuelto">Resuelto</string>
+
+    <!-- Validacion comunitaria -->
+    <plurals name="confirmaciones_vecinales">
+        <item quantity="one">%d confirmación vecinal</item>
+        <item quantity="other">%d confirmaciones vecinales</item>
+    </plurals>
+
+    <!-- Permisos en tiempo de ejecucion -->
+    <string name="permiso_ubicacion_explicacion">Necesitamos tu ubicación para mostrar incidencias cercanas y geolocalizar tu reporte.</string>
+    <string name="permiso_camara_explicacion">Necesitamos acceso a la cámara para capturar fotografía de evidencia del reporte.</string>
+    <string name="modo_sin_conexion_banner">Sin conexión: mostrando reportes guardados en caché local.</string>
+</resources>
