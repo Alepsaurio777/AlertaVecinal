@@ -1,0 +1,20 @@
+# Archivos locales y credenciales (NUNCA subir a Git)
+local.properties
+.env
+.env.*
+*.jks
+*.keystore
+
+# Artefactos de compilacion y Android Studio
+*.iml
+.gradle/
+.idea/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+
+# Volcados de memoria de la JVM
+*.hprof
