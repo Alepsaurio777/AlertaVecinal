@@ -1,4 +1,2 @@
-# Copia este archivo como local.properties (ignorado por Git) y completa tus claves reales de Supabase.
-# Encuentralas en Supabase Dashboard -> Project Settings -> API.
 SUPABASE_URL=https://tu-proyecto.supabase.co
 SUPABASE_ANON_KEY=tu-clave-publica-anon-de-supabase
