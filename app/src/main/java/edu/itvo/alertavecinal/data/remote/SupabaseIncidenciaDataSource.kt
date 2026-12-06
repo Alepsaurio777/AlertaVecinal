@@ -1,5 +1,6 @@
 package edu.itvo.alertavecinal.data.remote
 
+import edu.itvo.alertavecinal.data.contrato.EsquemaSupabase
 import edu.itvo.alertavecinal.data.remote.dto.CrearIncidenciaRemotaDto
 import edu.itvo.alertavecinal.data.remote.dto.IncidenciaRemotaDto
 import edu.itvo.alertavecinal.data.remote.dto.ParametrosCercanasDto
@@ -12,7 +13,9 @@ import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onCompletion
 
 class SupabaseIncidenciaDataSource(
     private val supabase: SupabaseClient
@@ -31,44 +34,52 @@ class SupabaseIncidenciaDataSource(
             limite = limite
         )
         return supabase.postgrest
-            .rpc(FUNCION_CERCANAS, parametros)
+            .rpc(EsquemaSupabase.Rpc.OBTENER_INCIDENCIAS_CERCANAS, parametros)
             .decodeList<IncidenciaRemotaDto>()
     }
 
+    suspend fun obtenerPorId(incidenciaId: String): IncidenciaRemotaDto? {
+        return supabase.postgrest[EsquemaSupabase.Tablas.INCIDENCIAS]
+            .select {
+                filter { eq(EsquemaSupabase.ColumnasIncidencia.ID, incidenciaId) }
+            }
+            .decodeSingleOrNull<IncidenciaRemotaDto>()
+    }
+
     suspend fun crearIncidencia(dto: CrearIncidenciaRemotaDto): IncidenciaRemotaDto {
-        return supabase.postgrest[TABLA_INCIDENCIAS]
+        return supabase.postgrest[EsquemaSupabase.Tablas.INCIDENCIAS]
             .insert(dto) { select() }
             .decodeSingle<IncidenciaRemotaDto>()
     }
 
     suspend fun actualizarEstado(incidenciaId: String, nuevoEstado: String) {
-        supabase.postgrest[TABLA_INCIDENCIAS].update(
-            { set("estado", nuevoEstado) }
+        supabase.postgrest[EsquemaSupabase.Tablas.INCIDENCIAS].update(
+            { set(EsquemaSupabase.ColumnasIncidencia.ESTADO, nuevoEstado) }
         ) {
-            filter { eq("id", incidenciaId) }
+            filter { eq(EsquemaSupabase.ColumnasIncidencia.ID, incidenciaId) }
         }
     }
 
     suspend fun alternarVoto(incidenciaId: String, usuarioId: String): Boolean {
-        val votosExistentes = supabase.postgrest[TABLA_VOTOS]
+        val votosExistentes = supabase.postgrest[EsquemaSupabase.Tablas.VOTOS_INCIDENCIA]
             .select {
                 filter {
-                    eq("incidencia_id", incidenciaId)
-                    eq("usuario_id", usuarioId)
+                    eq(EsquemaSupabase.ColumnasVoto.INCIDENCIA_ID, incidenciaId)
+                    eq(EsquemaSupabase.ColumnasVoto.USUARIO_ID, usuarioId)
                 }
             }
             .decodeList<VotoIncidenciaDto>()
 
         return if (votosExistentes.isNotEmpty()) {
-            supabase.postgrest[TABLA_VOTOS].delete {
+            supabase.postgrest[EsquemaSupabase.Tablas.VOTOS_INCIDENCIA].delete {
                 filter {
-                    eq("incidencia_id", incidenciaId)
-                    eq("usuario_id", usuarioId)
+                    eq(EsquemaSupabase.ColumnasVoto.INCIDENCIA_ID, incidenciaId)
+                    eq(EsquemaSupabase.ColumnasVoto.USUARIO_ID, usuarioId)
                 }
             }
             false
         } else {
-            supabase.postgrest[TABLA_VOTOS].insert(
+            supabase.postgrest[EsquemaSupabase.Tablas.VOTOS_INCIDENCIA].insert(
                 VotoIncidenciaDto(incidenciaId = incidenciaId, usuarioId = usuarioId)
             )
             true
@@ -79,30 +90,33 @@ class SupabaseIncidenciaDataSource(
         usuarioId: String,
         incidenciaId: String,
         bytes: ByteArray,
-        extension: String = "webp"
+        extension: String = EsquemaSupabase.Storage.EXTENSION_WEBP
     ): String {
-        val rutaRemota = "$usuarioId/$incidenciaId.$extension"
-        val bucket = supabase.storage.from(BUCKET_FOTOS)
+        val extensionLimpia = extension.lowercase()
+        val rutaRemota = "$usuarioId/$incidenciaId.$extensionLimpia"
+        val tipoContenido = when (extensionLimpia) {
+            "webp" -> ContentType("image", "webp")
+            "jpg", "jpeg" -> ContentType.Image.JPEG
+            else -> ContentType("image", "webp")
+        }
+        val bucket = supabase.storage.from(EsquemaSupabase.Storage.BUCKET_FOTOS)
         bucket.upload(path = rutaRemota, data = bytes) {
             upsert = true
+            contentType = tipoContenido
         }
         return bucket.publicUrl(rutaRemota)
     }
 
     suspend fun observarCambiosIncidencias(): Flow<PostgresAction> {
-        val canal = supabase.realtime.channel(CANAL_INCIDENCIAS)
-        val flujo = canal.postgresChangeFlow<PostgresAction>(schema = "public") {
-            table = TABLA_INCIDENCIAS
+        val canal = supabase.realtime.channel(EsquemaSupabase.Realtime.CANAL_INCIDENCIAS)
+        val flujo = canal.postgresChangeFlow<PostgresAction>(
+            schema = EsquemaSupabase.Realtime.ESQUEMA_PUBLICO
+        ) {
+            table = EsquemaSupabase.Tablas.INCIDENCIAS
         }
         canal.subscribe()
-        return flujo
-    }
-
-    private companion object {
-        const val TABLA_INCIDENCIAS = "incidencias"
-        const val TABLA_VOTOS = "votos_incidencia"
-        const val FUNCION_CERCANAS = "obtener_incidencias_cercanas"
-        const val BUCKET_FOTOS = "fotos-incidencias"
-        const val CANAL_INCIDENCIAS = "incidencias-en-vivo"
+        return flujo.onCompletion {
+            runCatching { canal.unsubscribe() }
+        }
     }
 }

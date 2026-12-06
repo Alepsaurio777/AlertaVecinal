@@ -10,11 +10,14 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
 import edu.itvo.alertavecinal.data.local.AlertaVecinalDatabase
 import edu.itvo.alertavecinal.data.local.dao.IncidenciaDao
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "preferencias_usuario")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = ConstantesLocales.Preferencias.ARCHIVO_DATASTORE
+)
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -28,7 +31,7 @@ object DatabaseModule {
         return Room.databaseBuilder(
             context,
             AlertaVecinalDatabase::class.java,
-            "alerta_vecinal.db"
+            ConstantesLocales.BaseDatos.NOMBRE
         )
             .fallbackToDestructiveMigration()
             .build()

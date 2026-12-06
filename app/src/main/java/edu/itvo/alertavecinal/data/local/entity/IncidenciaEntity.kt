@@ -2,8 +2,9 @@ package edu.itvo.alertavecinal.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
 // Tabla en room
-@Entity(tableName = "incidencias")
+@Entity(tableName = ConstantesLocales.BaseDatos.TABLA_INCIDENCIAS)
 data class IncidenciaEntity(
     @PrimaryKey
     val id: String,

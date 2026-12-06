@@ -6,14 +6,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
 import edu.itvo.alertavecinal.domain.model.CategoriaIncidencia
 import edu.itvo.alertavecinal.domain.model.ModoTema
 import edu.itvo.alertavecinal.domain.model.PreferenciasUsuario
+import edu.itvo.alertavecinal.domain.reglas.ReglasDominio
 import edu.itvo.alertavecinal.domain.repository.PreferenciasRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-
-
 
 // Ajustes que no necesitan la bd, pero si tienen claves par-valor
 class PreferenciasRepositoryImpl(
@@ -21,14 +21,14 @@ class PreferenciasRepositoryImpl(
 ) : PreferenciasRepository {
 
     private object Claves {
-        val RADIO_BUSQUEDA = intPreferencesKey("radio_busqueda")
-        val CATEGORIAS_VISIBLES = stringSetPreferencesKey("categorias_visibles")
-        val MODO_TEMA = stringPreferencesKey("modo_tema")
+        val RADIO_BUSQUEDA = intPreferencesKey(ConstantesLocales.Preferencias.CLAVE_RADIO_KM)
+        val CATEGORIAS_VISIBLES = stringSetPreferencesKey(ConstantesLocales.Preferencias.CLAVE_CATEGORIAS_VISIBLES)
+        val MODO_TEMA = stringPreferencesKey(ConstantesLocales.Preferencias.CLAVE_MODO_TEMA)
     }
 
     override fun observarPreferencias(): Flow<PreferenciasUsuario> {
         return dataStore.data.map { prefs ->
-            val radio = prefs[Claves.RADIO_BUSQUEDA] ?: RADIO_POR_DEFECTO
+            val radio = prefs[Claves.RADIO_BUSQUEDA] ?: ReglasDominio.RADIO_POR_DEFECTO_KM
 
             val categoriasGuardadas = prefs[Claves.CATEGORIAS_VISIBLES]
             val categorias = if (categoriasGuardadas == null) {
@@ -42,7 +42,7 @@ class PreferenciasRepositoryImpl(
             val temaGuardado = prefs[Claves.MODO_TEMA]
             val modoTema = temaGuardado?.let { nombre ->
                 runCatching { ModoTema.valueOf(nombre) }.getOrNull()
-            } ?: ModoTema.entries.first()
+            } ?: ModoTema.SISTEMA
 
             PreferenciasUsuario(
                 radioBusqueda = radio,
@@ -68,9 +68,5 @@ class PreferenciasRepositoryImpl(
         dataStore.edit { prefs ->
             prefs[Claves.MODO_TEMA] = modoTema.name
         }
-    }
-
-    private companion object {
-        const val RADIO_POR_DEFECTO = 5
     }
 }

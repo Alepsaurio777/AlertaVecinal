@@ -32,9 +32,13 @@ object RepositoryModule {
     @Provides
     @Singleton
     fun proveerAutenticacionRepository(
-        supabase: SupabaseClient
+        supabase: SupabaseClient,
+        dao: IncidenciaDao
     ): AutenticacionRepository {
-        return AutenticacionRepositoryImpl(supabase)
+        return AutenticacionRepositoryImpl(
+            supabase = supabase,
+            incidenciaDao = dao
+        )
     }
 
     @Provides

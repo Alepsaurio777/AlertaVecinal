@@ -1,11 +1,14 @@
 package edu.itvo.alertavecinal.data.repository
 
+import edu.itvo.alertavecinal.data.contrato.EsquemaSupabase
 import edu.itvo.alertavecinal.data.local.dao.IncidenciaDao
 import edu.itvo.alertavecinal.data.local.entity.IncidenciaEntity
 import edu.itvo.alertavecinal.data.mapper.toCrearDto
 import edu.itvo.alertavecinal.data.mapper.toDomain
 import edu.itvo.alertavecinal.data.mapper.toEntity
 import edu.itvo.alertavecinal.data.remote.SupabaseIncidenciaDataSource
+import edu.itvo.alertavecinal.data.remote.esConflictoDuplicado
+import edu.itvo.alertavecinal.data.remote.esErrorDeRed
 import edu.itvo.alertavecinal.domain.model.CategoriaIncidencia
 import edu.itvo.alertavecinal.domain.model.ErrorDominio
 import edu.itvo.alertavecinal.domain.model.EstadoIncidencia
@@ -14,12 +17,16 @@ import edu.itvo.alertavecinal.domain.model.PuntoGeo
 import edu.itvo.alertavecinal.domain.model.ReporteIncidencia
 import edu.itvo.alertavecinal.domain.model.ResultadoDominio
 import edu.itvo.alertavecinal.domain.model.SolicitudCrearReporte
+import edu.itvo.alertavecinal.domain.reglas.ReglasDominio
 import edu.itvo.alertavecinal.domain.repository.AutenticacionRepository
 import edu.itvo.alertavecinal.domain.repository.IncidenciaRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import java.io.IOException
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -59,13 +66,26 @@ class IncidenciaRepositoryImpl(
                 latitud = centro.latitud,
                 longitud = centro.longitud,
                 radioMetros = radioKm * 1000.0
+            ).map { it.toEntity() }
+
+            val idsRemotos = remotas.map { it.id }.toSet()
+            val idsObsoletosEnZona = dao.obtenerSincronizadas()
+                .filter { entidad ->
+                    entidad.id !in idsRemotos &&
+                        distanciaKm(centro, PuntoGeo(entidad.latitud, entidad.longitud)) <= radioKm.toDouble()
+                }
+                .map { it.id }
+
+            dao.reemplazarCacheZona(
+                idsObsoletos = idsObsoletosEnZona,
+                remotas = remotas
             )
-            dao.guardarLista(remotas.map { it.toEntity() })
             ResultadoDominio.Exito(Unit)
-        } catch (e: IOException) {
-            ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            ResultadoDominio.Fallo(ErrorDominio.ErrorDesconocido)
+            val error = if (e.esErrorDeRed()) ErrorDominio.SinConexion else ErrorDominio.ErrorDesconocido
+            ResultadoDominio.Fallo(error)
         }
     }
 
@@ -84,10 +104,6 @@ class IncidenciaRepositoryImpl(
             ?: return ResultadoDominio.Fallo(ErrorDominio.SinSesion)
 
         val ahora = System.currentTimeMillis()
-        val estadoPendiente = EstadoSincronizacion.entries
-            .firstOrNull { it != EstadoSincronizacion.SINCRONIZADO }
-            ?: EstadoSincronizacion.SINCRONIZADO
-
         val entidadLocal = IncidenciaEntity(
             id = UUID.randomUUID().toString(),
             autorId = autorId,
@@ -101,7 +117,7 @@ class IncidenciaRepositoryImpl(
             rutaFoto = solicitud.rutaFotoLocal,
             totalVotos = 0,
             usuarioVoto = false,
-            estadoSincronizacion = estadoPendiente.name,
+            estadoSincronizacion = EstadoSincronizacion.PENDIENTE_ENVIO.name,
             creadoEnMs = ahora,
             actualizadoEnMs = ahora
         )
@@ -109,17 +125,22 @@ class IncidenciaRepositoryImpl(
         // 1. Guardado local inmediato (offline-first)
         dao.guardar(entidadLocal)
 
-        // 2. Intento de envío inmediato a Supabase
+        // 2. Intento de envio inmediato a Supabase (foto -> fila)
         return try {
-            val remota = remote.crearIncidencia(entidadLocal.toCrearDto())
-            val sincronizada = remota.toEntity()
+            val sincronizada = enviarReporteARemoto(entidadLocal)
             dao.guardar(sincronizada)
             ResultadoDominio.Exito(sincronizada.toDomain())
-        } catch (e: IOException) {
-            // Sin internet: queda guardada en Room como pendiente para WorkManager
-            ResultadoDominio.Exito(entidadLocal.toDomain())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            ResultadoDominio.Exito(entidadLocal.toDomain())
+            if (e.esErrorDeRed()) {
+                // Sin internet: queda guardada en Room como PENDIENTE_ENVIO para WorkManager
+                ResultadoDominio.Exito(entidadLocal.toDomain())
+            } else {
+                // Error permanente del servidor/RLS: no dejar un registro roto en pendientes
+                dao.eliminarPorId(entidadLocal.id)
+                ResultadoDominio.Fallo(ErrorDominio.ErrorDesconocido)
+            }
         }
     }
 
@@ -134,7 +155,8 @@ class IncidenciaRepositoryImpl(
                 val delta = if (ahoraVoto) 1 else -1
                 val nuevosVotos = (local.totalVotos + delta).coerceAtLeast(0)
                 val nuevoEstado = if (
-                    local.estado == EstadoIncidencia.PENDIENTE.name && nuevosVotos >= 2
+                    local.estado == EstadoIncidencia.PENDIENTE.name &&
+                    nuevosVotos >= ReglasDominio.VOTOS_PARA_EN_REVISION
                 ) {
                     EstadoIncidencia.EN_REVISION.name
                 } else {
@@ -150,10 +172,11 @@ class IncidenciaRepositoryImpl(
                 )
             }
             ResultadoDominio.Exito(Unit)
-        } catch (e: IOException) {
-            ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            ResultadoDominio.Fallo(ErrorDominio.ErrorDesconocido)
+            val error = if (e.esErrorDeRed()) ErrorDominio.SinConexion else ErrorDominio.ErrorDesconocido
+            ResultadoDominio.Fallo(error)
         }
     }
 
@@ -173,28 +196,101 @@ class IncidenciaRepositoryImpl(
                 )
             }
             ResultadoDominio.Exito(Unit)
-        } catch (e: IOException) {
-            ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            ResultadoDominio.Fallo(ErrorDominio.ErrorDesconocido)
+            val error = if (e.esErrorDeRed()) ErrorDominio.SinConexion else ErrorDominio.ErrorDesconocido
+            ResultadoDominio.Fallo(error)
         }
     }
 
     override suspend fun sincronizarPendientes(): ResultadoDominio<Int> {
-        val pendientes = dao.obtenerPendientes()
+        val autorId = authRepository.obtenerUsuarioActualId()
+            ?: return ResultadoDominio.Fallo(ErrorDominio.SinSesion)
+
+        val pendientes = dao.obtenerPendientesPorAutor(autorId)
         if (pendientes.isEmpty()) return ResultadoDominio.Exito(0)
 
         var sincronizados = 0
+        var huboErrorDeRed = false
+
         for (pendiente in pendientes) {
             try {
-                val remota = remote.crearIncidencia(pendiente.toCrearDto())
-                dao.guardar(remota.toEntity())
+                val sincronizada = enviarReporteARemoto(pendiente)
+                dao.guardar(sincronizada)
                 sincronizados++
-            } catch (_: Exception) {
-                // Se mantiene pendiente para el siguiente intento
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e.esErrorDeRed()) {
+                    huboErrorDeRed = true
+                } else {
+                    dao.guardar(
+                        pendiente.copy(
+                            estadoSincronizacion = EstadoSincronizacion.ERROR.name,
+                            actualizadoEnMs = System.currentTimeMillis()
+                        )
+                    )
+                }
             }
         }
-        return ResultadoDominio.Exito(sincronizados)
+
+        return if (huboErrorDeRed) {
+            ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+        } else {
+            ResultadoDominio.Exito(sincronizados)
+        }
+    }
+
+    /**
+     * Orden garantizado de envio:
+     * 1) Si existe foto local, subirla primero a Supabase Storage (upsert idempotente).
+     * 2) Insertar fila en PostgREST; si el UUID ya existia por reintento previo (23505),
+     *    recuperar la fila existente y considerarla sincronizada.
+     */
+    private suspend fun enviarReporteARemoto(entidad: IncidenciaEntity): IncidenciaEntity {
+        val rutaFotoRemota = resolverUrlFoto(entidad)
+        val entidadLista = entidad.copy(rutaFoto = rutaFotoRemota)
+
+        val remota = try {
+            remote.crearIncidencia(entidadLista.toCrearDto())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e.esConflictoDuplicado()) {
+                remote.obtenerPorId(entidadLista.id)
+                    ?: return entidadLista.copy(
+                        estadoSincronizacion = EstadoSincronizacion.SINCRONIZADO.name
+                    )
+            } else {
+                throw e
+            }
+        }
+
+        return remota.toEntity()
+    }
+
+    private suspend fun resolverUrlFoto(entidad: IncidenciaEntity): String? {
+        val ruta = entidad.rutaFoto?.takeIf { it.isNotBlank() } ?: return null
+        if (ruta.startsWith("http://") || ruta.startsWith("https://")) {
+            return ruta
+        }
+
+        val archivo = File(ruta)
+        if (!archivo.exists() || !archivo.isFile) return null
+
+        val bytes = withContext(Dispatchers.IO) { archivo.readBytes() }
+        val extension = archivo.extension
+            .lowercase()
+            .takeIf { it in setOf("webp", "jpg", "jpeg") }
+            ?: EsquemaSupabase.Storage.EXTENSION_WEBP
+
+        return remote.subirFoto(
+            usuarioId = entidad.autorId,
+            incidenciaId = entidad.id,
+            bytes = bytes,
+            extension = extension
+        )
     }
 
     private fun distanciaKm(a: PuntoGeo, b: PuntoGeo): Double {

@@ -1,5 +1,7 @@
 package edu.itvo.alertavecinal.data.repository
 
+import edu.itvo.alertavecinal.data.local.dao.IncidenciaDao
+import edu.itvo.alertavecinal.data.remote.esErrorDeRed
 import edu.itvo.alertavecinal.domain.model.ErrorDominio
 import edu.itvo.alertavecinal.domain.model.ResultadoDominio
 import edu.itvo.alertavecinal.domain.repository.AutenticacionRepository
@@ -7,12 +9,13 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
 class AutenticacionRepositoryImpl(
-    private val supabase: SupabaseClient
+    private val supabase: SupabaseClient,
+    private val incidenciaDao: IncidenciaDao
 ) : AutenticacionRepository {
 
     override fun observarUsuarioActualId(): Flow<String?> {
@@ -42,9 +45,12 @@ class AutenticacionRepositoryImpl(
                 password = contrasena
             }
             ResultadoDominio.Exito(Unit)
-        } catch (e: IOException) {
-            ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (e.esErrorDeRed()) {
+                return ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+            }
             val mensaje = e.message.orEmpty().lowercase()
             val error = when {
                 "invalid login" in mensaje || "invalid credentials" in mensaje ->
@@ -65,9 +71,12 @@ class AutenticacionRepositoryImpl(
                 password = contrasena
             }
             ResultadoDominio.Exito(Unit)
-        } catch (e: IOException) {
-            ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (e.esErrorDeRed()) {
+                return ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+            }
             val mensaje = e.message.orEmpty().lowercase()
             val error = when {
                 "already registered" in mensaje || "already exists" in mensaje ->
@@ -81,11 +90,13 @@ class AutenticacionRepositoryImpl(
     override suspend fun cerrarSesion(): ResultadoDominio<Unit> {
         return try {
             supabase.auth.signOut()
+            incidenciaDao.limpiarVotosUsuario()
             ResultadoDominio.Exito(Unit)
-        } catch (e: IOException) {
-            ResultadoDominio.Fallo(ErrorDominio.SinConexion)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            ResultadoDominio.Fallo(ErrorDominio.ErrorDesconocido)
+            val error = if (e.esErrorDeRed()) ErrorDominio.SinConexion else ErrorDominio.ErrorDesconocido
+            ResultadoDominio.Fallo(error)
         }
     }
 }

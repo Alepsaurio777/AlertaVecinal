@@ -9,8 +9,7 @@ object ConstantesLocales {
     object BaseDatos {
         const val NOMBRE = "alerta_vecinal.db"
         const val VERSION = 1
-        const val TABLA_CACHE_INCIDENCIAS = "cache_incidencias"
-        const val TABLA_REPORTES_PENDIENTES = "reportes_pendientes"
+        const val TABLA_INCIDENCIAS = "incidencias"
     }
 
     object Preferencias {
@@ -18,8 +17,6 @@ object ConstantesLocales {
         const val CLAVE_RADIO_KM = "radio_busqueda_km"
         const val CLAVE_CATEGORIAS_VISIBLES = "categorias_visibles"
         const val CLAVE_MODO_TEMA = "modo_tema"
-        const val RADIO_POR_DEFECTO_KM = 5
-        const val TEMA_SISTEMA = "sistema"
     }
 
     object Sincronizacion {
