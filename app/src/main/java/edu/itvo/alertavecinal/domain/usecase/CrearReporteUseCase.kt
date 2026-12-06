@@ -9,7 +9,6 @@ import edu.itvo.alertavecinal.domain.repository.AutenticacionRepository
 import edu.itvo.alertavecinal.domain.repository.IncidenciaRepository
 
 
-
 class CrearReporteUseCase(
     private val incidenciaRepository: IncidenciaRepository,
     private val autenticacionRepository: AutenticacionRepository
