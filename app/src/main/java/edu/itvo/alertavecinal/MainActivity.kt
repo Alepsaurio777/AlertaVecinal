@@ -4,19 +4,20 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import edu.itvo.alertavecinal.presentation.main.MainViewModel
+import edu.itvo.alertavecinal.presentation.navigation.AlertaNavHost
+import edu.itvo.alertavecinal.presentation.theme.AlertaVecinalTheme
 
 /**
  * Actividad raiz habilitada para inyeccion con Hilt.
- * Aloja el arbol declarativo de Jetpack Compose donde se conectara AlertaNavHost en la Fase 5.
+ * Observa el tema persistido en DataStore y aloja el grafo de navegacion de Jetpack Compose.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -25,11 +26,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme {
+            val viewModel: MainViewModel = hiltViewModel()
+            val modoTema by viewModel.modoTema.collectAsStateWithLifecycle()
+
+            AlertaVecinalTheme(modoTema = modoTema) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(text = stringResource(R.string.app_name))
-                    }
+                    AlertaNavHost(
+                        modoTemaActual = modoTema,
+                        onCambiarTema = viewModel::cambiarModoTema
+                    )
                 }
             }
         }
