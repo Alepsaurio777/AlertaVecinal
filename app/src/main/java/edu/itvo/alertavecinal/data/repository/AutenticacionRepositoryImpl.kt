@@ -12,8 +12,9 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 
-class AutenticacionRepositoryImpl(
+class AutenticacionRepositoryImpl @Inject constructor(
     private val supabase: SupabaseClient,
     private val incidenciaDao: IncidenciaDao
 ) : AutenticacionRepository {

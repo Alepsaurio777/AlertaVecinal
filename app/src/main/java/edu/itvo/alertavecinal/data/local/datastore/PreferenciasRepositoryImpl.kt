@@ -14,9 +14,10 @@ import edu.itvo.alertavecinal.domain.reglas.ReglasDominio
 import edu.itvo.alertavecinal.domain.repository.PreferenciasRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 
 // Ajustes que no necesitan la bd, pero si tienen claves par-valor
-class PreferenciasRepositoryImpl(
+class PreferenciasRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences>
 ) : PreferenciasRepository {
 

@@ -35,8 +35,9 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import javax.inject.Inject
 
-class IncidenciaRepositoryImpl(
+class IncidenciaRepositoryImpl @Inject constructor(
     private val dao: IncidenciaDao,
     private val remote: SupabaseIncidenciaDataSource,
     private val authRepository: AutenticacionRepository,
