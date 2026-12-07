@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -54,6 +55,7 @@ fun VistaLista(
     centro: PuntoGeo,
     reportes: List<ReporteIncidencia>,
     cargando: Boolean,
+    sinConexion: Boolean,
     onRefrescar: () -> Unit,
     onAbrirDetalle: (String) -> Unit,
     onAbrirFiltros: () -> Unit,
@@ -62,7 +64,9 @@ fun VistaLista(
     PullToRefreshBox(
         isRefreshing = cargando,
         onRefresh = onRefrescar,
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
     ) {
         if (reportes.isEmpty() && !cargando) {
             Column(
@@ -107,8 +111,8 @@ fun VistaLista(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 76.dp,
-                    bottom = 110.dp
+                    top = if (sinConexion) 114.dp else 72.dp,
+                    bottom = 120.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

@@ -106,12 +106,14 @@ fun VistaMapa(
 
             val puntoCentro = GeoPoint(centro.latitud, centro.longitud)
 
-            // Circulo de radio de cobertura
+            // Circulo de radio de cobertura (sin globo InfoWindow al tocar)
             val circulo = Polygon(mapa).apply {
                 points = Polygon.pointsAsCircle(puntoCentro, radioKm * 1000.0)
                 fillPaint.color = 0x1A1C314E
                 outlinePaint.color = 0x661C314E
                 outlinePaint.strokeWidth = 3f
+                infoWindow = null
+                setOnClickListener { _, _, _ -> false }
             }
             mapa.overlays.add(circulo)
 
@@ -209,25 +211,124 @@ private fun crearIconoReporte(
     canvas.drawCircle(cx, cy, radio + 2 * density, pinturaBorde)
     canvas.drawCircle(cx, cy, radio - 1 * density, pinturaPin)
 
-    // Inicial de categoria al centro para diferenciar visualmente cada tipo
-    val letra = when (categoria) {
-        CategoriaIncidencia.BACHE_VIALIDAD -> "B"
-        CategoriaIncidencia.BLOQUEO_VIAL -> "V"
-        CategoriaIncidencia.ALUMBRADO -> "L"
-        CategoriaIncidencia.AGUA_DRENAJE -> "A"
-        CategoriaIncidencia.BASURA_LIMPIEZA -> "R"
-        CategoriaIncidencia.RIESGO_URBANO -> "!"
-    }
-    val textoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
-        textSize = 13 * density * escala
-        textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
-    }
-    val offsetY = (textoPaint.descent() + textoPaint.ascent()) / 2f
-    canvas.drawText(letra, cx, cy - offsetY, textoPaint)
+    // Simbolo vectorial blanco de la categoria al centro del pin
+    dibujarSimboloCategoria(
+        canvas = canvas,
+        categoria = categoria,
+        cx = cx,
+        cy = cy,
+        tamano = radio * 0.56f,
+        grosor = 1.9f * density * escala
+    )
 
     return BitmapDrawable(context.resources, bitmap)
+}
+
+private fun dibujarSimboloCategoria(
+    canvas: Canvas,
+    categoria: CategoriaIncidencia,
+    cx: Float,
+    cy: Float,
+    tamano: Float,
+    grosor: Float
+) {
+    val trazo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = grosor
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        style = Paint.Style.FILL
+    }
+
+    when (categoria) {
+        CategoriaIncidencia.BACHE_VIALIDAD -> {
+            // Cono/bache vial: linea de carretera con hueco central
+            val path = android.graphics.Path().apply {
+                moveTo(cx - tamano, cy + tamano * 0.1f)
+                lineTo(cx - tamano * 0.45f, cy + tamano * 0.1f)
+                quadTo(cx, cy + tamano * 0.9f, cx + tamano * 0.45f, cy + tamano * 0.1f)
+                lineTo(cx + tamano, cy + tamano * 0.1f)
+            }
+            canvas.drawPath(path, trazo)
+            // Pequeño cono arriba
+            val cono = android.graphics.Path().apply {
+                moveTo(cx, cy - tamano * 0.85f)
+                lineTo(cx - tamano * 0.42f, cy - tamano * 0.15f)
+                lineTo(cx + tamano * 0.42f, cy - tamano * 0.15f)
+                close()
+            }
+            canvas.drawPath(cono, relleno)
+        }
+
+        CategoriaIncidencia.BLOQUEO_VIAL -> {
+            // Circulo con diagonal (prohibido el paso)
+            val r = tamano * 0.82f
+            canvas.drawCircle(cx, cy, r, trazo)
+            val d = r * 0.68f
+            canvas.drawLine(cx - d, cy - d, cx + d, cy + d, trazo)
+        }
+
+        CategoriaIncidencia.ALUMBRADO -> {
+            // Bombilla / foco
+            val r = tamano * 0.52f
+            canvas.drawCircle(cx, cy - tamano * 0.22f, r, trazo)
+            canvas.drawLine(cx - r * 0.55f, cy + tamano * 0.52f, cx + r * 0.55f, cy + tamano * 0.52f, trazo)
+            canvas.drawLine(cx - r * 0.35f, cy + tamano * 0.82f, cx + r * 0.35f, cy + tamano * 0.82f, trazo)
+        }
+
+        CategoriaIncidencia.AGUA_DRENAJE -> {
+            // Gota de agua
+            val gota = android.graphics.Path().apply {
+                moveTo(cx, cy - tamano * 0.92f)
+                cubicTo(
+                    cx + tamano * 0.85f, cy + tamano * 0.05f,
+                    cx + tamano * 0.72f, cy + tamano * 0.88f,
+                    cx, cy + tamano * 0.88f
+                )
+                cubicTo(
+                    cx - tamano * 0.72f, cy + tamano * 0.88f,
+                    cx - tamano * 0.85f, cy + tamano * 0.05f,
+                    cx, cy - tamano * 0.92f
+                )
+                close()
+            }
+            canvas.drawPath(gota, relleno)
+        }
+
+        CategoriaIncidencia.BASURA_LIMPIEZA -> {
+            // Bote de basura con tapa
+            val w = tamano * 0.68f
+            val top = cy - tamano * 0.45f
+            val bottom = cy + tamano * 0.75f
+            canvas.drawLine(cx - w * 1.15f, top, cx + w * 1.15f, top, trazo)
+            canvas.drawLine(cx - w * 0.35f, top - tamano * 0.28f, cx + w * 0.35f, top - tamano * 0.28f, trazo)
+            val cuerpo = android.graphics.Path().apply {
+                moveTo(cx - w * 0.85f, top)
+                lineTo(cx - w * 0.68f, bottom)
+                lineTo(cx + w * 0.68f, bottom)
+                lineTo(cx + w * 0.85f, top)
+            }
+            canvas.drawPath(cuerpo, trazo)
+            canvas.drawLine(cx, top + tamano * 0.25f, cx, bottom - tamano * 0.22f, trazo)
+        }
+
+        CategoriaIncidencia.RIESGO_URBANO -> {
+            // Triangulo de advertencia con signo !
+            val tri = android.graphics.Path().apply {
+                moveTo(cx, cy - tamano * 0.88f)
+                lineTo(cx - tamano * 0.88f, cy + tamano * 0.72f)
+                lineTo(cx + tamano * 0.88f, cy + tamano * 0.72f)
+                close()
+            }
+            canvas.drawPath(tri, trazo)
+            canvas.drawLine(cx, cy - tamano * 0.25f, cx, cy + tamano * 0.22f, trazo)
+            canvas.drawCircle(cx, cy + tamano * 0.48f, grosor * 0.6f, relleno)
+        }
+    }
 }
 
 internal fun formatearDistancia(origen: PuntoGeo, destino: PuntoGeo): String {

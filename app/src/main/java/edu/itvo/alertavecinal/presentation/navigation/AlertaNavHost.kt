@@ -34,6 +34,7 @@ import edu.itvo.alertavecinal.domain.model.ModoTema
 import edu.itvo.alertavecinal.presentation.components.SelectorSegmentado
 import edu.itvo.alertavecinal.presentation.exploracion.ExploracionRoute
 import edu.itvo.alertavecinal.presentation.login.LoginRoute
+import edu.itvo.alertavecinal.presentation.nuevo.NuevoReporteRoute
 
 @Composable
 fun AlertaNavHost(
@@ -72,9 +73,7 @@ fun AlertaNavHost(
         }
 
         composable<Ruta.NuevoReporte> {
-            PantallaEnConstruccion(
-                titulo = "Nuevo reporte",
-                subtitulo = "Formulario en 3 pasos con foto y GPS (Subfase 5.4)",
+            NuevoReporteRoute(
                 onVolver = { navController.popBackStack() }
             )
         }

@@ -34,9 +34,14 @@ class CompresorImagenWebp @Inject constructor(
         val opcionesLimites = BitmapFactory.Options().apply {
             inJustDecodeBounds = true
         }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
+        val streamLimites = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("No se pudo abrir la imagen desde la URI: $uri")
+        streamLimites.use { stream ->
             BitmapFactory.decodeStream(stream, null, opcionesLimites)
-        } ?: throw IOException("No se pudo abrir la imagen desde la URI: $uri")
+        }
+        if (opcionesLimites.outWidth <= 0 || opcionesLimites.outHeight <= 0) {
+            throw IOException("No se pudieron leer las dimensiones de la imagen: $uri")
+        }
 
         val opcionesDecodificacion = BitmapFactory.Options().apply {
             inSampleSize = calcularInSampleSize(

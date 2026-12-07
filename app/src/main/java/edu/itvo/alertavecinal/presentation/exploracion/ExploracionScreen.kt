@@ -154,6 +154,7 @@ fun ExploracionScreen(
                     centro = estado.centro,
                     reportes = estado.reportes,
                     cargando = estado.cargando,
+                    sinConexion = estado.sinConexion,
                     onRefrescar = { onEvento(ExploracionUiEvent.Refrescar) },
                     onAbrirDetalle = onIrADetalle,
                     onAbrirFiltros = { onEvento(ExploracionUiEvent.AbrirFiltros) }
