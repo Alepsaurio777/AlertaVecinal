@@ -52,11 +52,13 @@ import edu.itvo.alertavecinal.domain.model.CategoriaIncidencia
 import edu.itvo.alertavecinal.domain.model.EstadoIncidencia
 import edu.itvo.alertavecinal.domain.model.ModoTema
 import edu.itvo.alertavecinal.presentation.components.SelectorSegmentado
+import edu.itvo.alertavecinal.presentation.login.LoginRoute
 import edu.itvo.alertavecinal.presentation.mapper.aUi
 
 @Composable
 fun AlertaNavHost(
     modoTemaActual: ModoTema,
+    correoUsuario: String?,
     onCambiarTema: (ModoTema) -> Unit,
     navController: NavHostController = rememberNavController()
 ) {
@@ -67,6 +69,7 @@ fun AlertaNavHost(
         composable<Ruta.Exploracion> {
             PantallaPrototipoBase(
                 modoTemaActual = modoTemaActual,
+                correoUsuario = correoUsuario,
                 onCambiarTema = onCambiarTema,
                 onIrALogin = { navController.navigate(Ruta.Login) },
                 onIrANuevoReporte = { navController.navigate(Ruta.NuevoReporte) },
@@ -76,10 +79,9 @@ fun AlertaNavHost(
         }
 
         composable<Ruta.Login> {
-            PantallaEnConstruccion(
-                titulo = "Iniciar sesión",
-                subtitulo = "Pantalla de acceso y registro (Subfase 5.2)",
-                onVolver = { navController.popBackStack() }
+            LoginRoute(
+                onAccesoExitoso = { navController.popBackStack() },
+                onContinuarSinCuenta = { navController.popBackStack() }
             )
         }
 
@@ -114,6 +116,7 @@ fun AlertaNavHost(
 @Composable
 private fun PantallaPrototipoBase(
     modoTemaActual: ModoTema,
+    correoUsuario: String?,
     onCambiarTema: (ModoTema) -> Unit,
     onIrALogin: () -> Unit,
     onIrANuevoReporte: () -> Unit,
@@ -140,7 +143,11 @@ private fun PantallaPrototipoBase(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Base visual, mappers y navegación",
+                            text = if (correoUsuario != null) {
+                                "Sesión: $correoUsuario"
+                            } else {
+                                "Modo invitado · lectura pública"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -318,7 +325,11 @@ private fun PantallaPrototipoBase(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
-                    FilaRuta(titulo = "Iniciar sesión", subtitulo = "Subfase 5.2", onClick = onIrALogin)
+                    FilaRuta(
+                        titulo = "Iniciar sesión",
+                        subtitulo = if (correoUsuario != null) "Conectado como $correoUsuario" else "Disponible · Supabase Auth",
+                        onClick = onIrALogin
+                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                     FilaRuta(titulo = "Nuevo reporte", subtitulo = "Subfase 5.4", onClick = onIrANuevoReporte)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))

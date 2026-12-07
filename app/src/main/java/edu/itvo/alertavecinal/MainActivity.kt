@@ -28,11 +28,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: MainViewModel = hiltViewModel()
             val modoTema by viewModel.modoTema.collectAsStateWithLifecycle()
+            val correoUsuario by viewModel.correoUsuario.collectAsStateWithLifecycle()
 
             AlertaVecinalTheme(modoTema = modoTema) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     AlertaNavHost(
                         modoTemaActual = modoTema,
+                        correoUsuario = correoUsuario,
                         onCambiarTema = viewModel::cambiarModoTema
                     )
                 }
