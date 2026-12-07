@@ -9,6 +9,7 @@ import edu.itvo.alertavecinal.data.mapper.toEntity
 import edu.itvo.alertavecinal.data.remote.SupabaseIncidenciaDataSource
 import edu.itvo.alertavecinal.data.remote.esConflictoDuplicado
 import edu.itvo.alertavecinal.data.remote.esErrorDeRed
+import edu.itvo.alertavecinal.data.sync.ProgramadorSincronizacion
 import edu.itvo.alertavecinal.domain.model.CategoriaIncidencia
 import edu.itvo.alertavecinal.domain.model.ErrorDominio
 import edu.itvo.alertavecinal.domain.model.EstadoIncidencia
@@ -23,6 +24,7 @@ import edu.itvo.alertavecinal.domain.repository.IncidenciaRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -37,7 +39,8 @@ import kotlin.math.sqrt
 class IncidenciaRepositoryImpl(
     private val dao: IncidenciaDao,
     private val remote: SupabaseIncidenciaDataSource,
-    private val authRepository: AutenticacionRepository
+    private val authRepository: AutenticacionRepository,
+    private val programadorSincronizacion: ProgramadorSincronizacion
 ) : IncidenciaRepository {
 
     override fun observarIncidenciasCercanas(
@@ -97,6 +100,18 @@ class IncidenciaRepositoryImpl(
         return dao.observarPorId(id).map { it?.toDomain() }
     }
 
+    override fun observarCambiosRemotos(): Flow<Unit> = flow {
+        try {
+            remote.observarCambiosIncidencias().collect {
+                emit(Unit)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Sin conexion o socket cerrado: la UI sigue operando con la cache local de Room
+        }
+    }
+
     override suspend fun crearReporte(
         solicitud: SolicitudCrearReporte
     ): ResultadoDominio<ReporteIncidencia> {
@@ -134,7 +149,8 @@ class IncidenciaRepositoryImpl(
             throw e
         } catch (e: Exception) {
             if (e.esErrorDeRed()) {
-                // Sin internet: queda guardada en Room como PENDIENTE_ENVIO para WorkManager
+                // Sin internet: queda en Room como PENDIENTE_ENVIO y se programa WorkManager
+                programadorSincronizacion.programarSincronizacionPendientes()
                 ResultadoDominio.Exito(entidadLocal.toDomain())
             } else {
                 // Error permanente del servidor/RLS: no dejar un registro roto en pendientes

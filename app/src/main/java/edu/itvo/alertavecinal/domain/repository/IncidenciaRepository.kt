@@ -41,5 +41,7 @@ interface IncidenciaRepository {
 
     suspend fun sincronizarPendientes(): ResultadoDominio<Int>
 
-    fun  observarIncidenciaPorId(id: String): Flow<ReporteIncidencia?>
+    fun observarIncidenciaPorId(id: String): Flow<ReporteIncidencia?>
+
+    fun observarCambiosRemotos(): Flow<Unit>
 }
