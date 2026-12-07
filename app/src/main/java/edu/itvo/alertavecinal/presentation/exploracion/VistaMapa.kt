@@ -1,0 +1,248 @@
+package edu.itvo.alertavecinal.presentation.exploracion
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
+import edu.itvo.alertavecinal.domain.model.CategoriaIncidencia
+import edu.itvo.alertavecinal.domain.model.EstadoIncidencia
+import edu.itvo.alertavecinal.domain.model.PuntoGeo
+import edu.itvo.alertavecinal.domain.model.ReporteIncidencia
+import edu.itvo.alertavecinal.presentation.mapper.aUi
+import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.CustomZoomButtonsController
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+@Composable
+fun VistaMapa(
+    centro: PuntoGeo,
+    radioKm: Int,
+    reportes: List<ReporteIncidencia>,
+    reporteSeleccionadoId: String?,
+    triggerCentrarMapa: Int,
+    onSeleccionarReporte: (ReporteIncidencia?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val mapView = remember {
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
+            controller.setZoom(ConstantesLocales.MapaOaxaca.ZOOM_INICIAL)
+            controller.setCenter(GeoPoint(centro.latitud, centro.longitud))
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onDetach()
+        }
+    }
+
+    LaunchedEffect(triggerCentrarMapa) {
+        if (triggerCentrarMapa > 0) {
+            mapView.controller.animateTo(
+                GeoPoint(centro.latitud, centro.longitud),
+                ConstantesLocales.MapaOaxaca.ZOOM_INICIAL,
+                600L
+            )
+        }
+    }
+
+    AndroidView(
+        modifier = modifier.fillMaxSize(),
+        factory = { mapView },
+        update = { mapa ->
+            mapa.overlays.clear()
+
+            // Toque en zona vacia del mapa cierra la tarjeta preview
+            val eventosOverlay = MapEventsOverlay(object : MapEventsReceiver {
+                override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
+                    onSeleccionarReporte(null)
+                    return false
+                }
+
+                override fun longPressHelper(p: GeoPoint?): Boolean = false
+            })
+            mapa.overlays.add(eventosOverlay)
+
+            val puntoCentro = GeoPoint(centro.latitud, centro.longitud)
+
+            // Circulo de radio de cobertura
+            val circulo = Polygon(mapa).apply {
+                points = Polygon.pointsAsCircle(puntoCentro, radioKm * 1000.0)
+                fillPaint.color = 0x1A1C314E
+                outlinePaint.color = 0x661C314E
+                outlinePaint.strokeWidth = 3f
+            }
+            mapa.overlays.add(circulo)
+
+            // Marcador de centro / ubicacion actual
+            val marcadorCentro = Marker(mapa).apply {
+                position = puntoCentro
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                icon = crearIconoUbicacionUsuario(context)
+                setInfoWindow(null)
+            }
+            mapa.overlays.add(marcadorCentro)
+
+            // Marcadores diferenciados por estado y categoria
+            reportes.forEach { reporte ->
+                val seleccionado = reporte.id == reporteSeleccionadoId
+                val marcador = Marker(mapa).apply {
+                    position = GeoPoint(reporte.ubicacion.latitud, reporte.ubicacion.longitud)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    title = reporte.titulo
+                    icon = crearIconoReporte(
+                        context = context,
+                        estado = reporte.estado,
+                        categoria = reporte.categoria,
+                        seleccionado = seleccionado
+                    )
+                    setInfoWindow(null)
+                    setOnMarkerClickListener { _, _ ->
+                        onSeleccionarReporte(reporte)
+                        true
+                    }
+                }
+                mapa.overlays.add(marcador)
+            }
+
+            mapa.invalidate()
+        }
+    )
+}
+
+private fun crearIconoUbicacionUsuario(context: Context): Drawable {
+    val density = context.resources.displayMetrics.density
+    val size = (34 * density).roundToInt()
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = size / 2f
+    val cy = size / 2f
+
+    val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33D94848 }
+    val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    val nucleo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD94848.toInt() }
+
+    canvas.drawCircle(cx, cy, size * 0.48f, halo)
+    canvas.drawCircle(cx, cy, size * 0.28f, borde)
+    canvas.drawCircle(cx, cy, size * 0.20f, nucleo)
+
+    return BitmapDrawable(context.resources, bitmap)
+}
+
+private fun crearIconoReporte(
+    context: Context,
+    estado: EstadoIncidencia,
+    categoria: CategoriaIncidencia,
+    seleccionado: Boolean
+): Drawable {
+    val density = context.resources.displayMetrics.density
+    val escala = if (seleccionado) 1.18f else 1.0f
+    val ancho = (36 * density * escala).roundToInt()
+    val alto = (44 * density * escala).roundToInt()
+    val bitmap = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    val colorEstado = estado.aUi().colorIndicador.toArgb()
+    val cx = ancho / 2f
+    val radio = ancho * 0.42f
+    val cy = radio + 2 * density
+
+    // Sombra suave inferior
+    val sombra = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
+    canvas.drawCircle(cx, alto - 3 * density, 5 * density, sombra)
+
+    // Punta del pin
+    val pinturaPin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorEstado }
+    val path = android.graphics.Path().apply {
+        moveTo(cx - radio * 0.55f, cy + radio * 0.65f)
+        lineTo(cx, alto - 3 * density)
+        lineTo(cx + radio * 0.55f, cy + radio * 0.65f)
+        close()
+    }
+    canvas.drawPath(path, pinturaPin)
+
+    // Borde blanco + circulo principal
+    val pinturaBorde = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (seleccionado) 0xFF1C314E.toInt() else 0xFFFFFFFF.toInt()
+    }
+    canvas.drawCircle(cx, cy, radio + 2 * density, pinturaBorde)
+    canvas.drawCircle(cx, cy, radio - 1 * density, pinturaPin)
+
+    // Inicial de categoria al centro para diferenciar visualmente cada tipo
+    val letra = when (categoria) {
+        CategoriaIncidencia.BACHE_VIALIDAD -> "B"
+        CategoriaIncidencia.BLOQUEO_VIAL -> "V"
+        CategoriaIncidencia.ALUMBRADO -> "L"
+        CategoriaIncidencia.AGUA_DRENAJE -> "A"
+        CategoriaIncidencia.BASURA_LIMPIEZA -> "R"
+        CategoriaIncidencia.RIESGO_URBANO -> "!"
+    }
+    val textoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        textSize = 13 * density * escala
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
+    val offsetY = (textoPaint.descent() + textoPaint.ascent()) / 2f
+    canvas.drawText(letra, cx, cy - offsetY, textoPaint)
+
+    return BitmapDrawable(context.resources, bitmap)
+}
+
+internal fun formatearDistancia(origen: PuntoGeo, destino: PuntoGeo): String {
+    val radioTierraKm = 6371.0
+    val dLat = Math.toRadians(destino.latitud - origen.latitud)
+    val dLon = Math.toRadians(destino.longitud - origen.longitud)
+    val sinLat = sin(dLat / 2).pow(2)
+    val sinLon = sin(dLon / 2).pow(2)
+    val h = sinLat + cos(Math.toRadians(origen.latitud)) * cos(Math.toRadians(destino.latitud)) * sinLon
+    val metros = (2 * radioTierraKm * atan2(sqrt(h), sqrt(1 - h)) * 1000.0).roundToInt()
+
+    return if (metros < 1000) {
+        "$metros m"
+    } else {
+        val km = metros / 1000.0
+        String.format("%.1f km", km)
+    }
+}
