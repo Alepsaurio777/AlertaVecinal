@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -221,10 +222,10 @@ fun DetalleScreen(
                         .padding(horizontal = 20.dp, vertical = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Chip de categoria + indicador pendiente si aplica
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Chip de categoria + indicador pendiente si aplica (FlowRow para evitar aplastamiento)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Surface(
                             shape = CircleShape,
@@ -244,7 +245,9 @@ fun DetalleScreen(
                                 Text(
                                     text = stringResource(categoriaUi.etiquetaRes),
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -257,7 +260,7 @@ fun DetalleScreen(
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.CloudOff,
@@ -268,7 +271,9 @@ fun DetalleScreen(
                                     Text(
                                         text = "Pendiente de envío",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -370,17 +375,6 @@ fun DetalleScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
-                    // Accion adicional para el autor si aun esta en PENDIENTE
-                    if (estado.puedeMarcarEnRevision) {
-                        FilledTonalButton(
-                            onClick = { onEvento(DetalleUiEvent.CambiarEstado(EstadoIncidencia.EN_REVISION)) },
-                            enabled = !estado.procesandoEstado,
-                            shape = CircleShape
-                        ) {
-                            Text("Marcar en revisión")
-                        }
-                    }
-
                     if (estado.mensajeError != null) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -443,9 +437,10 @@ private fun BarraAccionesDetalle(
                 enabled = !estado.procesandoVoto &&
                     reporte.estadoSincronizacion == EstadoSincronizacion.SINCRONIZADO,
                 modifier = Modifier
-                    .weight(1.2f)
+                    .weight(1.15f)
                     .height(48.dp),
                 shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 colors = if (reporte.usuarioVoto) {
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -471,9 +466,9 @@ private fun BarraAccionesDetalle(
                             Icons.Outlined.ThumbUp
                         },
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     val textoVoto = if (reporte.usuarioVoto) {
                         "Confirmado · ${reporte.totalVotos}"
                     } else {
@@ -497,9 +492,10 @@ private fun BarraAccionesDetalle(
                 onClick = onResolver,
                 enabled = habilitarResolver,
                 modifier = Modifier
-                    .weight(0.9f)
+                    .weight(0.95f)
                     .height(48.dp),
-                shape = CircleShape
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
             ) {
                 if (estado.procesandoEstado) {
                     CircularProgressIndicator(
@@ -514,9 +510,9 @@ private fun BarraAccionesDetalle(
                             Icons.Outlined.Lock
                         },
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = if (reporte.estado == EstadoIncidencia.RESUELTO) "Resuelto" else "Resolver",
                         style = MaterialTheme.typography.labelLarge,
