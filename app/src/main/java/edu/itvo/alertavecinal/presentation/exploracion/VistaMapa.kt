@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.layout.fillMaxSize
@@ -194,46 +195,70 @@ private fun crearIconoReporte(
     seleccionado: Boolean
 ): Drawable {
     val density = context.resources.displayMetrics.density
-    val escala = if (seleccionado) 1.18f else 1.0f
-    val ancho = (36 * density * escala).roundToInt()
-    val alto = (44 * density * escala).roundToInt()
+    val escala = if (seleccionado) 1.16f else 1.0f
+    val ancho = (40 * density * escala).roundToInt()
+    val alto = (48 * density * escala).roundToInt()
     val bitmap = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
     val colorEstado = estado.aUi().colorIndicador.toArgb()
     val cx = ancho / 2f
-    val radio = ancho * 0.42f
-    val cy = radio + 2 * density
+    val radio = ancho * 0.41f
+    val cy = radio + 3 * density
+    val puntaY = alto - 3.5f * density
 
     // Sombra suave inferior
     val sombra = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
-    canvas.drawCircle(cx, alto - 3 * density, 5 * density, sombra)
+    canvas.drawOval(
+        RectF(cx - radio * 0.44f, puntaY - 2f * density, cx + radio * 0.44f, puntaY + 2.5f * density),
+        sombra
+    )
 
-    // Punta del pin
-    val pinturaPin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorEstado }
-    val path = android.graphics.Path().apply {
-        moveTo(cx - radio * 0.55f, cy + radio * 0.65f)
-        lineTo(cx, alto - 3 * density)
-        lineTo(cx + radio * 0.55f, cy + radio * 0.65f)
-        close()
-    }
-    canvas.drawPath(path, pinturaPin)
-
-    // Borde blanco + circulo principal
+    // Borde exterior blanco (o azul marino al seleccionar) en forma cuadrada redondeada + piquito
     val pinturaBorde = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = if (seleccionado) 0xFF1C314E.toInt() else 0xFFFFFFFF.toInt()
     }
-    canvas.drawCircle(cx, cy, radio + 2 * density, pinturaBorde)
-    canvas.drawCircle(cx, cy, radio - 1 * density, pinturaPin)
+    val bordeExtra = 2.4f * density * escala
+    val rExt = radio + bordeExtra
+    val puntaBorde = android.graphics.Path().apply {
+        moveTo(cx - radio * 0.42f, cy + rExt - 3f * density)
+        lineTo(cx, puntaY + 1.5f * density)
+        lineTo(cx + radio * 0.42f, cy + rExt - 3f * density)
+        close()
+    }
+    canvas.drawPath(puntaBorde, pinturaBorde)
+    canvas.drawRoundRect(
+        RectF(cx - rExt, cy - rExt, cx + rExt, cy + rExt),
+        radio * 0.56f,
+        radio * 0.56f,
+        pinturaBorde
+    )
 
-    // Simbolo vectorial blanco de la categoria al centro del pin
+    // Cuerpo principal en color del estado (Pendiente rojo / En revision ambar / Resuelto verde)
+    val pinturaPin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorEstado }
+    val puntaPin = android.graphics.Path().apply {
+        moveTo(cx - radio * 0.34f, cy + radio - 2f * density)
+        lineTo(cx, puntaY - 1.2f * density)
+        lineTo(cx + radio * 0.34f, cy + radio - 2f * density)
+        close()
+    }
+    canvas.drawPath(puntaPin, pinturaPin)
+    canvas.drawRoundRect(
+        RectF(cx - radio, cy - radio, cx + radio, cy + radio),
+        radio * 0.46f,
+        radio * 0.46f,
+        pinturaPin
+    )
+
+    // Simbolo solido blanco de la categoria al centro del marcador
     dibujarSimboloCategoria(
         canvas = canvas,
         categoria = categoria,
         cx = cx,
         cy = cy,
-        tamano = radio * 0.56f,
-        grosor = 1.9f * density * escala
+        tamano = radio * 0.64f,
+        grosor = 1.9f * density * escala,
+        colorFondo = colorEstado
     )
 
     return BitmapDrawable(context.resources, bitmap)
@@ -245,103 +270,182 @@ private fun dibujarSimboloCategoria(
     cx: Float,
     cy: Float,
     tamano: Float,
-    grosor: Float
+    grosor: Float,
+    colorFondo: Int
 ) {
-    val trazo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val rellenoBlanco = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        style = Paint.Style.FILL
+    }
+    val trazoBlanco = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
         style = Paint.Style.STROKE
         strokeWidth = grosor
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-    val relleno = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
+    val recorte = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = colorFondo
         style = Paint.Style.FILL
+    }
+    val trazoRecorte = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = colorFondo
+        style = Paint.Style.STROKE
+        strokeWidth = grosor * 0.85f
+        strokeCap = Paint.Cap.ROUND
     }
 
     when (categoria) {
         CategoriaIncidencia.BACHE_VIALIDAD -> {
-            // Cono/bache vial: linea de carretera con hueco central
-            val path = android.graphics.Path().apply {
-                moveTo(cx - tamano, cy + tamano * 0.1f)
-                lineTo(cx - tamano * 0.45f, cy + tamano * 0.1f)
-                quadTo(cx, cy + tamano * 0.9f, cx + tamano * 0.45f, cy + tamano * 0.1f)
-                lineTo(cx + tamano, cy + tamano * 0.1f)
-            }
-            canvas.drawPath(path, trazo)
-            // Pequeño cono arriba
+            // Cono vial con franjas horizontales
+            val tw = tamano * 0.20f
+            val bw = tamano * 0.64f
+            val topY = cy - tamano * 0.80f
+            val botY = cy + tamano * 0.58f
             val cono = android.graphics.Path().apply {
-                moveTo(cx, cy - tamano * 0.85f)
-                lineTo(cx - tamano * 0.42f, cy - tamano * 0.15f)
-                lineTo(cx + tamano * 0.42f, cy - tamano * 0.15f)
+                moveTo(cx - tw, topY)
+                lineTo(cx + tw, topY)
+                lineTo(cx + bw, botY)
+                lineTo(cx - bw, botY)
                 close()
             }
-            canvas.drawPath(cono, relleno)
+            canvas.drawPath(cono, rellenoBlanco)
+            // Base del cono
+            canvas.drawRoundRect(
+                RectF(cx - tamano * 0.82f, botY - grosor * 0.3f, cx + tamano * 0.82f, botY + tamano * 0.24f),
+                grosor * 0.6f,
+                grosor * 0.6f,
+                rellenoBlanco
+            )
+            // Dos franjas recortadas con el color del pin
+            for (frac in floatArrayOf(0.32f, 0.64f)) {
+                val y1 = topY + (botY - topY) * frac
+                val y2 = y1 + (botY - topY) * 0.15f
+                val hw = tw + (bw - tw) * (frac + 0.20f)
+                canvas.drawRect(cx - hw, y1, cx + hw, y2, recorte)
+            }
         }
 
         CategoriaIncidencia.BLOQUEO_VIAL -> {
-            // Circulo con diagonal (prohibido el paso)
-            val r = tamano * 0.82f
-            canvas.drawCircle(cx, cy, r, trazo)
-            val d = r * 0.68f
-            canvas.drawLine(cx - d, cy - d, cx + d, cy + d, trazo)
+            // Octagono ALTO / cierre vial con barra horizontal central
+            val r = tamano * 0.84f
+            val octagono = android.graphics.Path()
+            for (i in 0 until 8) {
+                val ang = Math.toRadians(22.5 + 45.0 * i)
+                val x = cx + (r * cos(ang)).toFloat()
+                val y = cy + (r * sin(ang)).toFloat()
+                if (i == 0) octagono.moveTo(x, y) else octagono.lineTo(x, y)
+            }
+            octagono.close()
+            canvas.drawPath(octagono, rellenoBlanco)
+            canvas.drawRoundRect(
+                RectF(cx - tamano * 0.48f, cy - tamano * 0.16f, cx + tamano * 0.48f, cy + tamano * 0.16f),
+                grosor * 0.5f,
+                grosor * 0.5f,
+                recorte
+            )
         }
 
         CategoriaIncidencia.ALUMBRADO -> {
-            // Bombilla / foco
-            val r = tamano * 0.52f
-            canvas.drawCircle(cx, cy - tamano * 0.22f, r, trazo)
-            canvas.drawLine(cx - r * 0.55f, cy + tamano * 0.52f, cx + r * 0.55f, cy + tamano * 0.52f, trazo)
-            canvas.drawLine(cx - r * 0.35f, cy + tamano * 0.82f, cx + r * 0.35f, cy + tamano * 0.82f, trazo)
+            // Foco solido con rayos alrededor
+            val r = tamano * 0.46f
+            val by = cy - tamano * 0.12f
+            canvas.drawCircle(cx, by, r, rellenoBlanco)
+            canvas.drawRect(
+                cx - r * 0.54f,
+                by + r * 0.62f,
+                cx + r * 0.54f,
+                by + r * 1.24f,
+                rellenoBlanco
+            )
+            canvas.drawRoundRect(
+                RectF(cx - r * 0.38f, by + r * 1.32f, cx + r * 0.38f, by + r * 1.66f),
+                grosor * 0.4f,
+                grosor * 0.4f,
+                rellenoBlanco
+            )
+            val rayos = intArrayOf(-145, -90, -35, 10, 170)
+            for (deg in rayos) {
+                val rad = Math.toRadians(deg.toDouble())
+                val x1 = cx + (cos(rad) * r * 1.35f).toFloat()
+                val y1 = by + (sin(rad) * r * 1.35f).toFloat()
+                val x2 = cx + (cos(rad) * r * 1.78f).toFloat()
+                val y2 = by + (sin(rad) * r * 1.78f).toFloat()
+                canvas.drawLine(x1, y1, x2, y2, trazoBlanco)
+            }
         }
 
         CategoriaIncidencia.AGUA_DRENAJE -> {
-            // Gota de agua
-            val gota = android.graphics.Path().apply {
-                moveTo(cx, cy - tamano * 0.92f)
-                cubicTo(
-                    cx + tamano * 0.85f, cy + tamano * 0.05f,
-                    cx + tamano * 0.72f, cy + tamano * 0.88f,
-                    cx, cy + tamano * 0.88f
-                )
-                cubicTo(
-                    cx - tamano * 0.72f, cy + tamano * 0.88f,
-                    cx - tamano * 0.85f, cy + tamano * 0.05f,
-                    cx, cy - tamano * 0.92f
-                )
-                close()
-            }
-            canvas.drawPath(gota, relleno)
+            // Grifo / tuberia con gota saliendo
+            canvas.drawRoundRect(
+                RectF(cx - tamano * 0.80f, cy - tamano * 0.28f, cx + tamano * 0.44f, cy + tamano * 0.10f),
+                grosor * 0.7f,
+                grosor * 0.7f,
+                rellenoBlanco
+            )
+            canvas.drawRoundRect(
+                RectF(cx + tamano * 0.10f, cy - tamano * 0.22f, cx + tamano * 0.50f, cy + tamano * 0.34f),
+                grosor * 0.7f,
+                grosor * 0.7f,
+                rellenoBlanco
+            )
+            // Manija superior
+            val trazoGrueso = Paint(trazoBlanco).apply { strokeWidth = grosor * 1.35f }
+            canvas.drawLine(cx - tamano * 0.32f, cy - tamano * 0.62f, cx + tamano * 0.16f, cy - tamano * 0.62f, trazoGrueso)
+            canvas.drawLine(cx - tamano * 0.08f, cy - tamano * 0.62f, cx - tamano * 0.08f, cy - tamano * 0.24f, trazoGrueso)
+            // Gota debajo del grifo
+            canvas.drawOval(
+                RectF(cx + tamano * 0.14f, cy + tamano * 0.46f, cx + tamano * 0.48f, cy + tamano * 0.84f),
+                rellenoBlanco
+            )
         }
 
         CategoriaIncidencia.BASURA_LIMPIEZA -> {
-            // Bote de basura con tapa
-            val w = tamano * 0.68f
-            val top = cy - tamano * 0.45f
-            val bottom = cy + tamano * 0.75f
-            canvas.drawLine(cx - w * 1.15f, top, cx + w * 1.15f, top, trazo)
-            canvas.drawLine(cx - w * 0.35f, top - tamano * 0.28f, cx + w * 0.35f, top - tamano * 0.28f, trazo)
+            // Bote de basura solido con tapa y ranuras limpias
+            val bw = tamano * 0.56f
+            val top = cy - tamano * 0.36f
+            val bot = cy + tamano * 0.74f
+            canvas.drawRoundRect(
+                RectF(cx - bw * 1.26f, top - tamano * 0.20f, cx + bw * 1.26f, top - tamano * 0.02f),
+                grosor * 0.5f,
+                grosor * 0.5f,
+                rellenoBlanco
+            )
+            canvas.drawRoundRect(
+                RectF(cx - bw * 0.46f, top - tamano * 0.40f, cx + bw * 0.46f, top - tamano * 0.16f),
+                grosor * 0.5f,
+                grosor * 0.5f,
+                rellenoBlanco
+            )
             val cuerpo = android.graphics.Path().apply {
-                moveTo(cx - w * 0.85f, top)
-                lineTo(cx - w * 0.68f, bottom)
-                lineTo(cx + w * 0.68f, bottom)
-                lineTo(cx + w * 0.85f, top)
+                moveTo(cx - bw, top + tamano * 0.06f)
+                lineTo(cx + bw, top + tamano * 0.06f)
+                lineTo(cx + bw * 0.80f, bot)
+                lineTo(cx - bw * 0.80f, bot)
+                close()
             }
-            canvas.drawPath(cuerpo, trazo)
-            canvas.drawLine(cx, top + tamano * 0.25f, cx, bottom - tamano * 0.22f, trazo)
+            canvas.drawPath(cuerpo, rellenoBlanco)
+            for (dx in floatArrayOf(-bw * 0.34f, 0f, bw * 0.34f)) {
+                canvas.drawLine(cx + dx, top + tamano * 0.24f, cx + dx * 0.88f, bot - tamano * 0.18f, trazoRecorte)
+            }
         }
 
         CategoriaIncidencia.RIESGO_URBANO -> {
-            // Triangulo de advertencia con signo !
+            // Triangulo solido de advertencia con signo ! recortado
             val tri = android.graphics.Path().apply {
-                moveTo(cx, cy - tamano * 0.88f)
-                lineTo(cx - tamano * 0.88f, cy + tamano * 0.72f)
-                lineTo(cx + tamano * 0.88f, cy + tamano * 0.72f)
+                moveTo(cx, cy - tamano * 0.82f)
+                lineTo(cx - tamano * 0.86f, cy + tamano * 0.68f)
+                lineTo(cx + tamano * 0.86f, cy + tamano * 0.68f)
                 close()
             }
-            canvas.drawPath(tri, trazo)
-            canvas.drawLine(cx, cy - tamano * 0.25f, cx, cy + tamano * 0.22f, trazo)
-            canvas.drawCircle(cx, cy + tamano * 0.48f, grosor * 0.6f, relleno)
+            canvas.drawPath(tri, rellenoBlanco)
+            canvas.drawRoundRect(
+                RectF(cx - grosor * 0.62f, cy - tamano * 0.32f, cx + grosor * 0.62f, cy + tamano * 0.22f),
+                grosor * 0.5f,
+                grosor * 0.5f,
+                recorte
+            )
+            canvas.drawCircle(cx, cy + tamano * 0.44f, grosor * 0.72f, recorte)
         }
     }
 }
