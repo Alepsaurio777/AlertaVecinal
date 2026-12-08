@@ -32,6 +32,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
+import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow
@@ -126,26 +127,40 @@ fun VistaMapa(
             }
             mapa.overlays.add(marcadorCentro)
 
-            // Marcadores diferenciados por estado y categoria
-            reportes.forEach { reporte ->
-                val seleccionado = reporte.id == reporteSeleccionadoId
-                val marcador = Marker(mapa).apply {
-                    position = GeoPoint(reporte.ubicacion.latitud, reporte.ubicacion.longitud)
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    title = reporte.titulo
-                    icon = crearIconoReporte(
-                        context = context,
-                        estado = reporte.estado,
-                        categoria = reporte.categoria,
-                        seleccionado = seleccionado
+            // Marcadores diferenciados por estado y categoria.
+            // Si varios reportes coinciden en el mismo punto GPS, se separan visualmente en abanico.
+            val gruposPorPosicion = reportes.groupBy { reporte ->
+                val latKey = (reporte.ubicacion.latitud * 10_000).roundToInt()
+                val lonKey = (reporte.ubicacion.longitud * 10_000).roundToInt()
+                latKey to lonKey
+            }
+
+            gruposPorPosicion.values.forEach { grupo ->
+                grupo.forEachIndexed { indice, reporte ->
+                    val posicionVisual = calcularPosicionVisual(
+                        ubicacion = reporte.ubicacion,
+                        indiceEnGrupo = indice,
+                        totalEnGrupo = grupo.size
                     )
-                    setInfoWindow(null)
-                    setOnMarkerClickListener { _, _ ->
-                        onSeleccionarReporte(reporte)
-                        true
+                    val seleccionado = reporte.id == reporteSeleccionadoId
+                    val marcador = Marker(mapa).apply {
+                        position = posicionVisual
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        title = reporte.titulo
+                        icon = crearIconoReporte(
+                            context = context,
+                            estado = reporte.estado,
+                            categoria = reporte.categoria,
+                            seleccionado = seleccionado
+                        )
+                        setInfoWindow(null)
+                        setOnMarkerClickListener { _, _ ->
+                            onSeleccionarReporte(reporte)
+                            true
+                        }
                     }
+                    mapa.overlays.add(marcador)
                 }
-                mapa.overlays.add(marcador)
             }
 
             mapa.invalidate()
@@ -329,6 +344,24 @@ private fun dibujarSimboloCategoria(
             canvas.drawCircle(cx, cy + tamano * 0.48f, grosor * 0.6f, relleno)
         }
     }
+}
+
+private fun calcularPosicionVisual(
+    ubicacion: PuntoGeo,
+    indiceEnGrupo: Int,
+    totalEnGrupo: Int
+): GeoPoint {
+    if (totalEnGrupo <= 1) {
+        return GeoPoint(ubicacion.latitud, ubicacion.longitud)
+    }
+    val angulo = (2.0 * PI * indiceEnGrupo) / totalEnGrupo
+    val radioGrados = 0.00022
+    val deltaLat = radioGrados * cos(angulo)
+    val deltaLon = radioGrados * sin(angulo) / cos(Math.toRadians(ubicacion.latitud)).coerceAtLeast(0.2)
+    return GeoPoint(
+        ubicacion.latitud + deltaLat,
+        ubicacion.longitud + deltaLon
+    )
 }
 
 internal fun formatearDistancia(origen: PuntoGeo, destino: PuntoGeo): String {

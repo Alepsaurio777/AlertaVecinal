@@ -1,5 +1,6 @@
 package edu.itvo.alertavecinal.data.repository
 
+import android.util.Log
 import edu.itvo.alertavecinal.data.contrato.EsquemaSupabase
 import edu.itvo.alertavecinal.data.local.dao.IncidenciaDao
 import edu.itvo.alertavecinal.data.local.entity.IncidenciaEntity
@@ -154,6 +155,7 @@ class IncidenciaRepositoryImpl @Inject constructor(
                 programadorSincronizacion.programarSincronizacionPendientes()
                 ResultadoDominio.Exito(entidadLocal.toDomain())
             } else {
+                Log.e("IncidenciaRepository", "Error permanente al crear reporte", e)
                 // Error permanente del servidor/RLS: no dejar un registro roto en pendientes
                 dao.eliminarPorId(entidadLocal.id)
                 ResultadoDominio.Fallo(ErrorDominio.ErrorDesconocido)
