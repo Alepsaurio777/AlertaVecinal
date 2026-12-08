@@ -32,11 +32,7 @@ class MainActivity : ComponentActivity() {
 
             AlertaVecinalTheme(modoTema = modoTema) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    AlertaNavHost(
-                        modoTemaActual = modoTema,
-                        correoUsuario = correoUsuario,
-                        onCambiarTema = viewModel::cambiarModoTema
-                    )
+                    AlertaNavHost(correoUsuario = correoUsuario)
                 }
             }
         }
