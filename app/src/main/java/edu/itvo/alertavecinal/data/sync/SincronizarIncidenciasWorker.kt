@@ -9,7 +9,7 @@ import dagger.assisted.AssistedInject
 import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
 import edu.itvo.alertavecinal.domain.model.ErrorDominio
 import edu.itvo.alertavecinal.domain.model.ResultadoDominio
-import edu.itvo.alertavecinal.domain.repository.IncidenciaRepository
+import edu.itvo.alertavecinal.domain.usecase.SincronizarPendientesUseCase
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -20,7 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class SincronizarIncidenciasWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
-    private val incidenciaRepository: IncidenciaRepository,
+    private val sincronizarPendientesUseCase: SincronizarPendientesUseCase,
     private val supabase: SupabaseClient
 ) : CoroutineWorker(appContext, workerParams) {
 
@@ -30,7 +30,7 @@ class SincronizarIncidenciasWorker @AssistedInject constructor(
             supabase.auth.sessionStatus.first { it !is SessionStatus.Initializing }
         }
 
-        return when (val resultado = incidenciaRepository.sincronizarPendientes()) {
+        return when (val resultado = sincronizarPendientesUseCase()) {
             is ResultadoDominio.Exito -> Result.success()
             is ResultadoDominio.Fallo -> when (resultado.error) {
                 ErrorDominio.SinSesion -> Result.success()

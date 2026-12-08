@@ -1,9 +1,8 @@
 package edu.itvo.alertavecinal.presentation.nuevo
 
-import android.net.Uri
-import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
 import edu.itvo.alertavecinal.domain.model.CategoriaIncidencia
 import edu.itvo.alertavecinal.domain.model.PuntoGeo
+import edu.itvo.alertavecinal.presentation.exploracion.ConfiguracionMapa
 
 data class NuevoReporteUiState(
     val paso: Int = 1,
@@ -11,8 +10,8 @@ data class NuevoReporteUiState(
     val rutaFotoComprimida: String? = null,
     val comprimiendoFoto: Boolean = false,
     val ubicacion: PuntoGeo = PuntoGeo(
-        latitud = ConstantesLocales.MapaOaxaca.LATITUD_BASE,
-        longitud = ConstantesLocales.MapaOaxaca.LONGITUD_BASE
+        latitud = ConfiguracionMapa.LATITUD_BASE,
+        longitud = ConfiguracionMapa.LONGITUD_BASE
     ),
     val ubicacionDetectadaGps: Boolean = false,
     val buscandoUbicacion: Boolean = false,
@@ -25,7 +24,7 @@ data class NuevoReporteUiState(
 
 sealed interface NuevoReporteUiEvent {
     data class SeleccionarCategoria(val categoria: CategoriaIncidencia) : NuevoReporteUiEvent
-    data class ProcesarFotoUri(val uri: Uri) : NuevoReporteUiEvent
+    data class ProcesarFotoUri(val uriTexto: String) : NuevoReporteUiEvent
     data object QuitarFoto : NuevoReporteUiEvent
     data object DetectarUbicacion : NuevoReporteUiEvent
     data class CambiarTitulo(val valor: String) : NuevoReporteUiEvent

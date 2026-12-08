@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
+import edu.itvo.alertavecinal.domain.multimedia.ProcesadorFoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,9 +23,10 @@ import kotlin.math.max
 @Singleton
 class CompresorImagenWebp @Inject constructor(
     @param:ApplicationContext private val context: Context
-) {
+) : ProcesadorFoto {
 
-    suspend fun comprimirDesdeUri(uri: Uri): File = withContext(Dispatchers.IO) {
+    override suspend fun comprimirDesdeUri(uriOrigen: String): String = withContext(Dispatchers.IO) {
+        val uri = Uri.parse(uriOrigen)
         val ladoMaximo = ConstantesLocales.Multimedia.LADO_MAXIMO_PX
 
         // Paso 1: Leer rotación EXIF antes de decodificar
@@ -90,16 +92,16 @@ class CompresorImagenWebp @Inject constructor(
             bitmapFinal.recycle()
         }
 
-        archivoDestino
+        archivoDestino.absolutePath
     }
 
-    fun crearArchivoTemporalCamara(): File {
+    override fun crearRutaTemporalCamara(): String {
         val carpetaTemporal = File(
             context.cacheDir,
             ConstantesLocales.Multimedia.SUBCARPETA_CAMARA_TEMPORAL
         ).apply { mkdirs() }
 
-        return File(carpetaTemporal, "captura_${UUID.randomUUID()}.jpg")
+        return File(carpetaTemporal, "captura_${UUID.randomUUID()}.jpg").absolutePath
     }
 
     private fun leerRotacionExif(uri: Uri): Float = runCatching {

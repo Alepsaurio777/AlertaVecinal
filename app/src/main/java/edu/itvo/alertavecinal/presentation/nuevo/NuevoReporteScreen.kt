@@ -92,12 +92,12 @@ fun NuevoReporteRoute(
     ) { tomada ->
         val uri = uriCapturaPendiente
         if (tomada && uri != null) {
-            viewModel.onEvento(NuevoReporteUiEvent.ProcesarFotoUri(uri))
+            viewModel.onEvento(NuevoReporteUiEvent.ProcesarFotoUri(uri.toString()))
         }
     }
 
     fun abrirCamara() {
-        val archivoTemporal = viewModel.crearArchivoTemporalCamara()
+        val archivoTemporal = File(viewModel.crearRutaTemporalCamara())
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -125,7 +125,7 @@ fun NuevoReporteRoute(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            viewModel.onEvento(NuevoReporteUiEvent.ProcesarFotoUri(uri))
+            viewModel.onEvento(NuevoReporteUiEvent.ProcesarFotoUri(uri.toString()))
         }
     }
 

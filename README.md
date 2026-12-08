@@ -29,7 +29,7 @@ flowchart TB
     subgraph domain["domain (Kotlin puro — cero imports Android/SDK)"]
         UC["6 Casos de Uso<br/>(CrearReporte, Observar, Refrescar, AlternarVoto, CambiarEstado, Sincronizar)"]
         Rules["ReglasDominio"]
-        ReposI["Interfaces<br/>(IncidenciaRepository, AutenticacionRepository, PreferenciasRepository, RastreadorUbicacion)"]
+        ReposI["Interfaces<br/>(IncidenciaRepository, AutenticacionRepository, PreferenciasRepository,<br/>RastreadorUbicacion, ProcesadorFoto)"]
         UC --> Rules
         UC --> ReposI
     end
@@ -45,28 +45,28 @@ flowchart TB
         RepoImpl --> DS
         RepoImpl --> Supa
         RepoImpl --> Sync
-        Sync --> RepoImpl
     end
 
     subgraph di["di (Dagger Hilt)"]
-        Mod["DatabaseModule · NetworkModule · RepositoryModule (@Binds)<br/>LocationModule (@Binds) · UseCaseModule"]
+        Mod["DatabaseModule · NetworkModule · RepositoryModule (@Binds)<br/>LocationModule (@Binds) · MediaModule (@Binds) · UseCaseModule"]
     end
 
     VM --> UC
     VM --> ReposI
-    VM --> Sensor
+    Sync --> UC
     Mod -. inyecta .-> VM
     Mod -. vincula .-> RepoImpl
     RepoImpl -. implementa .-> ReposI
+    Sensor -. implementa .-> ReposI
 ```
 
 ### Estructura de paquetes
 
 ```text
 app/src/main/java/edu/itvo/alertavecinal/
-├── domain/          # Modelos puros, ReglasDominio, interfaces de repositorio/sensor y 6 UseCases
+├── domain/          # Modelos puros, ReglasDominio, interfaces (repositorio/sensor/multimedia) y 6 UseCases
 ├── data/            # Room, DataStore, DTOs/DataSource Supabase, Mappers, Compresor WebP, GPS y WorkManager
-├── di/              # Módulos Hilt (Database, Network, Repository @Binds, Location @Binds, UseCase)
+├── di/              # Módulos Hilt (Database, Network, Repository @Binds, Location @Binds, Media @Binds, UseCase)
 └── presentation/    # Tema Material 3, Mappers UI, Navegación tipada y 7 pantallas con UDF
 ```
 

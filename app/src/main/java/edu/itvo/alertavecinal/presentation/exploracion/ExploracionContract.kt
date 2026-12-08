@@ -1,6 +1,5 @@
 package edu.itvo.alertavecinal.presentation.exploracion
 
-import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
 import edu.itvo.alertavecinal.domain.model.CategoriaIncidencia
 import edu.itvo.alertavecinal.domain.model.PuntoGeo
 import edu.itvo.alertavecinal.domain.model.ReporteIncidencia
@@ -14,8 +13,8 @@ enum class PestanaExploracion {
 data class ExploracionUiState(
     val pestana: PestanaExploracion = PestanaExploracion.MAPA,
     val centro: PuntoGeo = PuntoGeo(
-        latitud = ConstantesLocales.MapaOaxaca.LATITUD_BASE,
-        longitud = ConstantesLocales.MapaOaxaca.LONGITUD_BASE
+        latitud = ConfiguracionMapa.LATITUD_BASE,
+        longitud = ConfiguracionMapa.LONGITUD_BASE
     ),
     val ubicacionUsuarioDetectada: Boolean = false,
     val radioKm: Int = ReglasDominio.RADIO_POR_DEFECTO_KM,

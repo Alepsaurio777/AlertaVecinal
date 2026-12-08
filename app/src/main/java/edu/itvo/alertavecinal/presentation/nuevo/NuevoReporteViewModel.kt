@@ -1,13 +1,12 @@
 package edu.itvo.alertavecinal.presentation.nuevo
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import edu.itvo.alertavecinal.data.multimedia.CompresorImagenWebp
 import edu.itvo.alertavecinal.domain.model.EstadoSincronizacion
 import edu.itvo.alertavecinal.domain.model.ResultadoDominio
 import edu.itvo.alertavecinal.domain.model.SolicitudCrearReporte
+import edu.itvo.alertavecinal.domain.multimedia.ProcesadorFoto
 import edu.itvo.alertavecinal.domain.reglas.ReglasDominio
 import edu.itvo.alertavecinal.domain.sensor.RastreadorUbicacion
 import edu.itvo.alertavecinal.domain.usecase.CrearReporteUseCase
@@ -27,7 +26,7 @@ import javax.inject.Inject
 class NuevoReporteViewModel @Inject constructor(
     private val crearReporteUseCase: CrearReporteUseCase,
     private val rastreadorUbicacion: RastreadorUbicacion,
-    private val compresorImagenWebp: CompresorImagenWebp
+    private val procesadorFoto: ProcesadorFoto
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(NuevoReporteUiState())
@@ -40,7 +39,7 @@ class NuevoReporteViewModel @Inject constructor(
         detectarUbicacionActual()
     }
 
-    fun crearArchivoTemporalCamara(): File = compresorImagenWebp.crearArchivoTemporalCamara()
+    fun crearRutaTemporalCamara(): String = procesadorFoto.crearRutaTemporalCamara()
 
     fun onEvento(evento: NuevoReporteUiEvent) {
         when (evento) {
@@ -48,7 +47,7 @@ class NuevoReporteViewModel @Inject constructor(
                 _estado.update { it.copy(categoria = evento.categoria, mensajeError = null) }
             }
             is NuevoReporteUiEvent.ProcesarFotoUri -> {
-                comprimirFoto(evento.uri)
+                comprimirFoto(evento.uriTexto)
             }
             NuevoReporteUiEvent.QuitarFoto -> {
                 _estado.value.rutaFotoComprimida?.let { ruta ->
@@ -97,18 +96,18 @@ class NuevoReporteViewModel @Inject constructor(
         }
     }
 
-    private fun comprimirFoto(uri: Uri) {
+    private fun comprimirFoto(uriTexto: String) {
         viewModelScope.launch {
             _estado.update { it.copy(comprimiendoFoto = true, mensajeError = null) }
             val rutaAnterior = _estado.value.rutaFotoComprimida
             try {
-                val archivoWebp = compresorImagenWebp.comprimirDesdeUri(uri)
-                if (rutaAnterior != null && rutaAnterior != archivoWebp.absolutePath) {
+                val rutaWebp = procesadorFoto.comprimirDesdeUri(uriTexto)
+                if (rutaAnterior != null && rutaAnterior != rutaWebp) {
                     runCatching { File(rutaAnterior).delete() }
                 }
                 _estado.update {
                     it.copy(
-                        rutaFotoComprimida = archivoWebp.absolutePath,
+                        rutaFotoComprimida = rutaWebp,
                         comprimiendoFoto = false
                     )
                 }

@@ -19,7 +19,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import edu.itvo.alertavecinal.data.contrato.ConstantesLocales
 import edu.itvo.alertavecinal.domain.model.CategoriaIncidencia
 import edu.itvo.alertavecinal.domain.model.EstadoIncidencia
 import edu.itvo.alertavecinal.domain.model.PuntoGeo
@@ -59,7 +58,7 @@ fun VistaMapa(
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            controller.setZoom(ConstantesLocales.MapaOaxaca.ZOOM_INICIAL)
+            controller.setZoom(ConfiguracionMapa.ZOOM_INICIAL)
             controller.setCenter(GeoPoint(centro.latitud, centro.longitud))
         }
     }
@@ -83,7 +82,7 @@ fun VistaMapa(
         if (triggerCentrarMapa > 0) {
             mapView.controller.animateTo(
                 GeoPoint(centro.latitud, centro.longitud),
-                ConstantesLocales.MapaOaxaca.ZOOM_INICIAL,
+                ConfiguracionMapa.ZOOM_INICIAL,
                 600L
             )
         }

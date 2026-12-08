@@ -33,10 +33,4 @@ object ConstantesLocales {
         const val LADO_MAXIMO_PX = 1280
         const val CALIDAD_WEBP = 80
     }
-
-    object MapaOaxaca {
-        const val LATITUD_BASE = 17.0732
-        const val LONGITUD_BASE = -96.7266
-        const val ZOOM_INICIAL = 14.5
-    }
 }
